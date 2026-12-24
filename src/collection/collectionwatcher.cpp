@@ -1796,6 +1796,9 @@ void CollectionWatcher::PerformEBUR128Analysis(Song &song, const Song &collectio
 
   if (!song_ebur128_loudness_analysis_) return;
 
+  // The loudness of a MIDI file depends on the synthesizer and the soundfont it's played with, analysing it renders the whole file, which takes much longer than decoding audio, and the measures would be wrong after the soundfont is changed.
+  if (song.filetype() == Song::FileType::MIDI) return;
+
 #ifdef HAVE_EBUR128
   // The loudness is of the audio, analysing it decodes the whole file, so the measures are kept when only the tags are read again, for example in a full rescan, or when the LRC file or the album art changed.
   if (collection_song.ebur128_integrated_loudness_lufs() && collection_song.ebur128_loudness_range_lu() && HasSameAudio(song, collection_song)) {
