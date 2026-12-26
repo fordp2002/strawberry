@@ -249,6 +249,27 @@ Options, if it needs to be faster later:
 - `coredumpctl list strawberry`, then `coredumpctl info <pid>` for the thread stacks. A deadlock shows the main thread blocked in `pw_thread_loop_lock`. Debuggers can't attach to a running Strawberry here (`ptrace_scope` is 1).
 - To reproduce without the GUI: run `gstengine_test` with a temporary test that sets the output to `pipewiresink`, mutes and sets volume 0, seeks repeatedly, and counts the `recurse` messages. Run it with `QT_QPA_PLATFORM=offscreen`.
 
+## 10. Finding: the USB hub dropped the CH345 (2026-12-26)
+
+Version `1.2.31-1149-geed8d370d` worked well on the CH345, until another lead was unplugged from the same USB hub (Belkin `050d:0234`) and the MIDI froze. The cause was the hub, not Strawberry.
+
+| Time | What the logs show |
+|---|---|
+| 15:22:38 | The device on hub port 3 is unplugged. |
+| 15:22:38 to 15:22:39 | Transfers to the CH345 on port 1 fail (`urb status -32`). |
+| 15:22:39 | The CH345 disconnects, and is found again within the same second. |
+| 15:22:39 | Strawberry can't send the next event, shows an error and stops the song. |
+
+- Strawberry stayed responsive. Pressing Play afterwards was not tested; the port is looked up by name for every file, so it should work.
+- Notes which sound when the port disappears can hang on the synth, the note-offs can't be sent.
+- The hub dropped the CH345 again at 15:57:59. It reported over-current on several ports then and at 15:42, but not at 15:22, so a power problem is not proven.
+- Connecting the CH345 directly to the computer, or using a powered hub, should avoid it.
+
+**Decision:** no code change for now. Changes to pull request #2811 are kept to a minimum until it is accepted upstream. Possible follow-ups after that:
+
+- Say that the MIDI device was disconnected. The errors now are "Could not send a MIDI event to the ALSA sequencer port." and "No such file or directory".
+- Wait a few seconds for the port to return, then resume from the same position.
+
 ## Appendix: `midiparse` probe
 
 Save as `probe.py` and run with `python3 probe.py`. It needs no MIDI hardware.
